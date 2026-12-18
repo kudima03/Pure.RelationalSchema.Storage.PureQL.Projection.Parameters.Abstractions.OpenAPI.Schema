@@ -11,7 +11,14 @@ public sealed record PureQLParametersDocumentTransformerTests
 
         foreach (string component in components)
         {
-            schemas[component] = new OpenApiSchema { Type = JsonSchemaType.Object };
+            schemas[component] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Metadata = new Dictionary<string, object>
+                {
+                    [PureQLParametersSchemaTransformer.Mark] = true,
+                },
+            };
         }
 
         return new OpenApiDocument
@@ -151,14 +158,58 @@ public sealed record PureQLParametersDocumentTransformerTests
     [Fact]
     public async Task LeavesUnrelatedSchemas()
     {
-        OpenApiDocument document = Document("IParameter", "IString", "Order");
-        IOpenApiSchema @string = document.Components!.Schemas!["IString"];
-        IOpenApiSchema order = document.Components.Schemas["Order"];
+        OpenApiDocument document = Document("IParameter");
+        IOpenApiSchema @string = new OpenApiSchema();
+        IOpenApiSchema order = new OpenApiSchema();
+        document.Components!.Schemas!["IString"] = @string;
+        document.Components.Schemas["Order"] = order;
 
         IDictionary<string, IOpenApiSchema> schemas = await Transform(document);
 
         Assert.Same(@string, schemas["IString"]);
         Assert.Same(order, schemas["Order"]);
+    }
+
+    [Theory]
+    [InlineData("IParameterType")]
+    [InlineData("IParameter")]
+    [InlineData("IListParameter")]
+    public async Task LeavesAnUnmarkedComponentWithTheSameName(string component)
+    {
+        IOpenApiSchema withoutMetadata = new OpenApiSchema();
+        IOpenApiSchema withoutMark = new OpenApiSchema
+        {
+            Metadata = new Dictionary<string, object> { ["x-schema-id"] = component },
+        };
+
+        foreach (IOpenApiSchema own in new[] { withoutMetadata, withoutMark })
+        {
+            OpenApiDocument document = Document();
+            document.Components!.Schemas![component] = own;
+
+            IDictionary<string, IOpenApiSchema> schemas = await Transform(document);
+
+            Assert.Same(own, Assert.Single(schemas).Value);
+        }
+    }
+
+    [Fact]
+    public async Task ListParameterLeavesUnmarkedComponentsItReferences()
+    {
+        OpenApiDocument document = Document("IListParameter");
+        IOpenApiSchema parameter = new OpenApiSchema();
+        IOpenApiSchema parameterType = new OpenApiSchema();
+        document.Components!.Schemas!["IParameter"] = parameter;
+        document.Components.Schemas["IParameterType"] = parameterType;
+
+        IDictionary<string, IOpenApiSchema> schemas = await Transform(document);
+
+        Assert.Equal(
+            ["items", "type", "value"],
+            schemas["IListParameter"].Required!.Order()
+        );
+        Assert.Same(parameter, schemas["IParameter"]);
+        Assert.Same(parameterType, schemas["IParameterType"]);
     }
 
     [Fact]

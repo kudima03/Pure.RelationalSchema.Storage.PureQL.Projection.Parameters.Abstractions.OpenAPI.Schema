@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `AddPureQLParameters`, an extension method of `OpenApiOptions` that adds everything the parameter schemas need in one call.
+
+### Changed
+
+- **Breaking:** `PureQLParametersDocumentTransformer` and `PureQLParametersSchemaTransformer` are no longer public, because one does not work without the other. Replace `options.AddSchemaTransformer<PureQLParametersSchemaTransformer>()` and `options.AddDocumentTransformer<PureQLParametersDocumentTransformer>()` with `options.AddPureQLParameters()`.
+
+### Fixed
+
+- An application's own type named `IParameterType`, `IParameter` or `IListParameter` keeps the schema ASP.NET Core generates for it. Previously, any component with one of these names was replaced with the PureQL schema. If a document has both a PureQL type and your own type with the same name, ASP.NET Core still writes one component for both; see "Types with the same names" in the README.
+
 ## [0.1.0-preview.0.3.0] - 2026-11-11
 
 ### Added

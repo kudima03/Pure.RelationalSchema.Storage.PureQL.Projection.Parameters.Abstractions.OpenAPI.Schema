@@ -14,12 +14,13 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstraction
 /// <c>{"type", "value", "items"}</c>.
 /// </summary>
 /// <remarks>
-/// Only the components present in the document are replaced, together with the
-/// components they reference: an <c>IListParameter</c> brings <c>IParameter</c>, and an
+/// Only the components marked by <see cref="PureQLParametersSchemaTransformer"/> are
+/// replaced, and the components they reference are added if the document has none with
+/// their names: an <c>IListParameter</c> brings <c>IParameter</c>, and an
 /// <c>IParameter</c> brings <c>IParameterType</c>. The schemas are built anew on each
 /// call, without reflection, so the transformer is trimming- and native AOT-compatible.
 /// </remarks>
-public sealed class PureQLParametersDocumentTransformer : IOpenApiDocumentTransformer
+internal sealed class PureQLParametersDocumentTransformer : IOpenApiDocumentTransformer
 {
     private const string ParameterTypeComponent = "IParameterType";
 
@@ -50,7 +51,8 @@ public sealed class PureQLParametersDocumentTransformer : IOpenApiDocumentTransf
     /// <summary>
     /// Replaces the schemas of <c>IParameterType</c>, <c>IParameter</c> and
     /// <c>IListParameter</c> in <c>document.Components.Schemas</c>, if the document has
-    /// them, and adds the components they reference. Other schemas are left as they are.
+    /// them, and adds the components they reference. Other schemas, including those of
+    /// other types with the same short names, are left as they are.
     /// </summary>
     /// <param name="document">The OpenAPI document to transform.</param>
     /// <param name="context">The transformer context; not used.</param>
@@ -68,26 +70,48 @@ public sealed class PureQLParametersDocumentTransformer : IOpenApiDocumentTransf
             return Task.CompletedTask;
         }
 
-        bool listParameter = schemas.ContainsKey(ListParameterComponent);
-        bool parameter = listParameter || schemas.ContainsKey(ParameterComponent);
-        bool parameterType = parameter || schemas.ContainsKey(ParameterTypeComponent);
+        bool listParameter = IsMarked(schemas, ListParameterComponent);
+        bool parameter = listParameter || IsMarked(schemas, ParameterComponent);
+        bool parameterType = parameter || IsMarked(schemas, ParameterTypeComponent);
 
         if (listParameter)
         {
-            schemas[ListParameterComponent] = ListParameterSchema();
+            Replace(schemas, ListParameterComponent, ListParameterSchema());
         }
 
         if (parameter)
         {
-            schemas[ParameterComponent] = ParameterSchema();
+            Replace(schemas, ParameterComponent, ParameterSchema());
         }
 
         if (parameterType)
         {
-            schemas[ParameterTypeComponent] = ParameterTypeSchema();
+            Replace(schemas, ParameterTypeComponent, ParameterTypeSchema());
         }
 
         return Task.CompletedTask;
+    }
+
+    private static bool IsMarked(
+        IDictionary<string, IOpenApiSchema> schemas,
+        string component
+    )
+    {
+        return schemas.TryGetValue(component, out IOpenApiSchema? schema)
+            && schema is OpenApiSchema { Metadata: { } metadata }
+            && metadata.ContainsKey(PureQLParametersSchemaTransformer.Mark);
+    }
+
+    private static void Replace(
+        IDictionary<string, IOpenApiSchema> schemas,
+        string component,
+        OpenApiSchema schema
+    )
+    {
+        if (!schemas.ContainsKey(component) || IsMarked(schemas, component))
+        {
+            schemas[component] = schema;
+        }
     }
 
     private static OpenApiSchema ParameterTypeSchema()

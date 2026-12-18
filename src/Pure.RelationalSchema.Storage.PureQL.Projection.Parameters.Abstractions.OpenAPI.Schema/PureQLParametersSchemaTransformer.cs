@@ -5,10 +5,11 @@ using Microsoft.OpenApi;
 namespace Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions.OpenAPI.Schema;
 
 /// <summary>
-/// Restores the schema of the items of a collection and of the values of a dictionary of
-/// <c>IParameterType</c>, <c>IParameter</c> or <c>IListParameter</c>, so that they
-/// reference the component that <see cref="PureQLParametersDocumentTransformer"/>
-/// replaces.
+/// Marks the schemas of <c>IParameterType</c>, <c>IParameter</c> and
+/// <c>IListParameter</c>, so that <see cref="PureQLParametersDocumentTransformer"/>
+/// replaces only their components and not those of other types with the same short names.
+/// Also restores the schema of the items of a collection and of the values of a
+/// dictionary of those types, so that they reference the components.
 /// </summary>
 /// <remarks>
 /// With the converters of
@@ -18,11 +19,17 @@ namespace Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstraction
 /// <c>{"type":"array"}</c> and a dictionary of them as <c>{"type":"object"}</c>, without
 /// the reference. This transformer sets <c>items</c> or <c>additionalProperties</c> to
 /// the schema ASP.NET Core generates for the element type, which it then turns into a
-/// reference to that type's component. Other schemas are left as they are. The element
-/// type is matched by its full name, so the package does not reference the abstractions.
+/// reference to that type's component. Other schemas are left as they are. The types are
+/// matched by their full names, so the package does not reference the abstractions. The
+/// mark is kept in the schema's <c>Metadata</c>, which is not written to the document.
 /// </remarks>
-public sealed class PureQLParametersSchemaTransformer : IOpenApiSchemaTransformer
+internal sealed class PureQLParametersSchemaTransformer : IOpenApiSchemaTransformer
 {
+    /// <summary>
+    /// The <c>Metadata</c> key that marks the schema of a parameter abstraction.
+    /// </summary>
+    internal const string Mark = "x-pureql-parameter";
+
     private const string AbstractionsNamespace =
         "Pure.RelationalSchema.Storage.PureQL.Projection.Parameters.Abstractions";
 
@@ -34,9 +41,10 @@ public sealed class PureQLParametersSchemaTransformer : IOpenApiSchemaTransforme
     ];
 
     /// <summary>
-    /// Sets <c>items</c> of a collection, or <c>additionalProperties</c> of a dictionary,
-    /// whose element type is one of the parameter abstractions to the schema of that
-    /// type, which ASP.NET Core writes as a reference to its component.
+    /// Marks the schema of a parameter abstraction. Sets <c>items</c> of a collection, or
+    /// <c>additionalProperties</c> of a dictionary, whose element type is one of the
+    /// parameter abstractions to the schema of that type, which ASP.NET Core writes as a
+    /// reference to its component.
     /// </summary>
     /// <param name="schema">The schema to transform.</param>
     /// <param name="context">The transformer context: the schema's type, and the
@@ -52,10 +60,13 @@ public sealed class PureQLParametersSchemaTransformer : IOpenApiSchemaTransforme
     {
         JsonTypeInfo type = context.JsonTypeInfo;
 
-        if (
-            type.ElementType is not { FullName: { } name } elementType
-            || !ParameterTypes.Contains(name)
-        )
+        if (IsParameterType(type.Type))
+        {
+            schema.Metadata ??= new Dictionary<string, object>();
+            schema.Metadata[Mark] = true;
+        }
+
+        if (type.ElementType is not { } elementType || !IsParameterType(elementType))
         {
             return;
         }
@@ -73,5 +84,10 @@ public sealed class PureQLParametersSchemaTransformer : IOpenApiSchemaTransforme
         {
             schema.Items = element;
         }
+    }
+
+    private static bool IsParameterType(Type type)
+    {
+        return type.FullName is { } name && ParameterTypes.Contains(name);
     }
 }

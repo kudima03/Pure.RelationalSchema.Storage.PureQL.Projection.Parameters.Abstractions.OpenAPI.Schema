@@ -31,8 +31,7 @@ internal sealed record OpenApiApplication
         {
             if (_transformed)
             {
-                _ = options.AddSchemaTransformer<PureQLParametersSchemaTransformer>();
-                _ = options.AddDocumentTransformer<PureQLParametersDocumentTransformer>();
+                _ = options.AddPureQLParameters();
             }
         });
 
