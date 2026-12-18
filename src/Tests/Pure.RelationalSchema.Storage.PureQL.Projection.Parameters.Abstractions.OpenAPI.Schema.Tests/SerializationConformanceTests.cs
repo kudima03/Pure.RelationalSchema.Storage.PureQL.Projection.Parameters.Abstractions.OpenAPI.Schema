@@ -28,7 +28,13 @@ public sealed record SerializationConformanceTests
             {
                 Schemas = new Dictionary<string, IOpenApiSchema>
                 {
-                    ["IListParameter"] = new OpenApiSchema(),
+                    ["IListParameter"] = new OpenApiSchema
+                    {
+                        Metadata = new Dictionary<string, object>
+                        {
+                            [PureQLParametersSchemaTransformer.Mark] = true,
+                        },
+                    },
                 },
             },
         };

@@ -31,7 +31,7 @@ public sealed record PureQLParametersSchemaTransformerTests
     {
         JsonObject document = await new ConvertedOpenApiApplication(
             ([FromBody] IParameter[] parameters) => Results.Ok(),
-            false
+            _ => { }
         ).DocumentAsync();
 
         Assert.Null(Body(document)["items"]);
