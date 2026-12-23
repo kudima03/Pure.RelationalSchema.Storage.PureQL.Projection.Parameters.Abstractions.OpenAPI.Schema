@@ -179,9 +179,8 @@ public sealed record PureQLParametersDocumentTransformerTests
             Document("IListParameter")
         );
 
-        Assert.All(
-            first.Keys,
-            component => Assert.NotSame(first[component], second[component])
+        Assert.All(first.Keys, component =>
+            Assert.NotSame(first[component], second[component])
         );
     }
 
@@ -192,18 +191,13 @@ public sealed record PureQLParametersDocumentTransformerTests
             Document("IListParameter")
         );
 
-        Assert.All(
-            schemas.Values,
-            schema =>
-            {
-                Assert.False(string.IsNullOrWhiteSpace(schema.Description));
-                Assert.All(
-                    schema.Properties!.Values.OfType<OpenApiSchema>(),
-                    property =>
-                        Assert.False(string.IsNullOrWhiteSpace(property.Description))
-                );
-            }
-        );
+        Assert.All(schemas.Values, schema =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(schema.Description));
+            Assert.All(schema.Properties!.Values.OfType<OpenApiSchema>(), property =>
+                Assert.False(string.IsNullOrWhiteSpace(property.Description))
+            );
+        });
     }
 
     [Fact]
@@ -213,9 +207,8 @@ public sealed record PureQLParametersDocumentTransformerTests
             Document("IListParameter")
         );
 
-        Assert.All(
-            schemas.Values,
-            schema => Assert.IsType<JsonObject>(Assert.Single(schema.Examples!))
+        Assert.All(schemas.Values, schema =>
+            Assert.IsType<JsonObject>(Assert.Single(schema.Examples!))
         );
     }
 

@@ -37,13 +37,11 @@ public sealed record AspNetCoreDocumentTests
             .Parse(await File.ReadAllTextAsync("Expected/Components.json"))!
             .AsObject();
 
-        Assert.All(
-            expected,
-            component =>
-                Assert.True(
-                    JsonNode.DeepEquals(component.Value, schemas[component.Key]),
-                    $"{component.Key}: {schemas[component.Key]?.ToJsonString()}"
-                )
+        Assert.All(expected, component =>
+            Assert.True(
+                JsonNode.DeepEquals(component.Value, schemas[component.Key]),
+                $"{component.Key}: {schemas[component.Key]?.ToJsonString()}"
+            )
         );
     }
 
